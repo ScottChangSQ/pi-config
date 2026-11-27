@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "pdf": {
+      "command": "pdf-mcp",
+      "exposure": "deferred",
+      "description": "PDF 编辑（真能用）：open/save/add_text/add_image/merge/split/rotate/delete/extract_pages/表单/水印/压缩。注意：它的 extract_text 与 extract_images 是占位符（依赖只有 pdf-lib，不能抽文本），读正文请用 pdftext 或 pi-web-access 的 fetch_content。"
+    },
+    "pdftext": {
+      "command": "py",
+      "args": [
+        "-3",
+        "<AGENT_DIR>/bin/pdf-text-mcp.py"
+      ],
+      "exposure": "direct",
+      "description": "PDF 正文抽取/扫描页识别/关键词定位/抽图（pymupdf 本地解析，不联网）。补 mcp-pdf 的读文本空缺。"
+    },
+    "brave": {
+      "command": "brave-search-mcp-server",
+      "enabled": false,
+      "exposure": "deferred",
+      "description": "已退役（2026-11-15）：直连 api.search.brave.com 超时，走 socks5 代理正常，但该 server 不支持代理配置（dist 里无 HTTPS_PROXY/ProxyAgent），调用恒报 fetch failed。网页搜索改用 pi-web-access 的 web_search（Exa 免 Key）。需要时把 enabled 改回 true，并自行解决代理问题。"
+    }
+  }
+}

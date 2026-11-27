@@ -1,0 +1,16 @@
+# 绝不入库：含密钥的配置
+auth.json
+provider-keys.json
+mcp-auth.json
+models.json
+models-store.json
+
+# 会话与运行时状态
+sessions/
+state/
+trust.json
+crashes.json
+*.log
+
+# 二进制
+bin/*.exe

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultThinkingLevel": "high",
+  "defaultTools": [
+    "+grep",
+    "+find",
+    "+ls",
+    "+powershell"
+  ],
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 160000,
+    "keepRecentTokens": 150000
+  },
+  "sessionShareDestination": "radius",
+  "enableInstallTelemetry": false,
+  "hideThinkingBlock": true,
+  "packages": [
+    "npm:pi-web-access",
+    "npm:pi-cache-graph"
+  ],
+  "markdown": {
+    "mermaid": "final"
+  },
+  "theme": "opencode",
+  "quietStartup": "header",
+  "autocompleteMaxVisible": 8,
+  "terminal": {
+    "showTerminalProgress": false
+  },
+  "tuiMode": "fullscreen",
+  "fullscreenScrollbar": "always",
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "_comment": "供应商与模型请在新机器上用 /model 或 models.json 自行配置（本包不含）"
+}

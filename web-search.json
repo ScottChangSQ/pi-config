@@ -1,0 +1,13 @@
+{
+  "pdf": {
+    "provider": "unpdf"
+  },
+  "fetchRouting": {
+    "providers": [
+      "http",
+      "jina"
+    ],
+    "allowRemoteHostedProviders": false
+  },
+  "proxyNote": "不要在本文件配 proxy：pi 默认全部直连（settings.json 不设 httpProxy），被墙域名按 net-route.mjs 判定后对单次调用传 proxy 参数。常开全局 proxy 会强制改走系统 curl(Schannel)，国内站点报 CRYPT_E_REVOCATION_OFFLINE。"
+}
