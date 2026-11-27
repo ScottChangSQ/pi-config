@@ -57,8 +57,12 @@ type CacheEntry = {
 const CACHE = Symbol.for("pi.render-cache.entry");
 /** 标记「这个 Container 的 render 已被我们包过」 */
 const PATCHED = Symbol.for("pi.render-cache.patched");
+/** 标记在**原函数**上：reload 后重新执行时能认出「已经包过了」 */
+const PATCHED_MARK = Symbol.for("pi.render-cache.orig-mark");
 
 let stats = { hit: 0, miss: 0, dirty: 0, expired: 0, small: 0 };
+/** 运行时一旦出意外就永久退回无缓存（只降级一次，避免每帧刷日志） */
+let degraded = false;
 
 function logSummary(): void {
 	if (!DEBUG) return;
@@ -79,6 +83,25 @@ export default function (_pi: ExtensionAPI): void {
 	const origRemoveChild = Container.prototype.removeChild;
 	const origClear = (Container.prototype as unknown as { clear: () => void }).clear;
 	const origInvalidate = Container.prototype.invalidate;
+
+	// ⚠ 能力检测：pi 升级后 API 可能变。缺任何一个就直接放弃打补丁，
+	// 让 pi 跑原实现（退化为无缓存），而不是在渲染时抛错把 TUI 搞崩。
+	const REQUIRED: [string, unknown][] = [
+		["render", origRender],
+		["addChild", origAddChild],
+		["removeChild", origRemoveChild],
+		["clear", origClear],
+		["invalidate", origInvalidate],
+	];
+	const missing = REQUIRED.filter(([, fn]) => typeof fn !== "function").map(([n]) => n);
+	if (missing.length > 0) {
+		// 不抛错：pi 只是失去这个优化，但完全可用来
+		if (DEBUG) console.error(`[render-cache] 已禁用：pi-tui API 变化，缺少 ${missing.join(", ")}`);
+		return;
+	}
+	// 已正确包装过（reload 场景）
+	if ((origRender as unknown as Record<PropertyKey, unknown>)[PATCHED_MARK]) return;
+	(origRender as unknown as Record<PropertyKey, unknown>)[PATCHED_MARK] = true;
 
 	const markDirty = (self: unknown): void => {
 		const entry = (self as Record<PropertyKey, unknown>)[CACHE] as CacheEntry | undefined;
@@ -107,6 +130,21 @@ export default function (_pi: ExtensionAPI): void {
 	};
 
 	Container.prototype.render = function (this: Container, width: number): readonly string[] {
+		// 任何意外（字段改名、类型变化…）都不应把 TUI 搞崩：
+		// 捕获后永久退回原实现，并打一条日志。
+		try {
+			return cachedRender.call(this, width);
+		} catch (err) {
+			if (!degraded) {
+				degraded = true;
+				Container.prototype.render = origRender;
+				if (DEBUG) console.error("[render-cache] 已自动禁用（运行时异常，退回无缓存）:", err);
+			}
+			return origRender.call(this, width);
+		}
+	};
+
+	const cachedRender = function (this: Container, width: number): readonly string[] {
 		// 小容器不缓存：收益低、且(tool-compact 等)会频繁改动它们
 		const kids = (this as unknown as { children: unknown[] }).children;
 		if (kids.length < MIN_CHILDREN) {

@@ -132,6 +132,56 @@ await check("SAFE: 流式文本变化能被看到（TTL 内靠 invalidate）", a
   assert(lines.includes("stream-UPDATED"), "streaming update must be visible: " + JSON.stringify(lines.slice(0, 60)));
 });
 
+await check("DEGRADE: API 缺失时安全退出（pi 升级后不崩）", async () => {
+  // 模拟 pi 升级把 addChild 改名/删除：扩展应直接不安装补丁，而不是抛错
+  const { Container } = tui;
+  const saved = Container.prototype.addChild;
+  delete Container.prototype.addChild;
+  try {
+    const mod2 = await loadExt();
+    mod2.default({}); // 不应抛错
+    const c = new Container();
+    assert(typeof c.render === "function", "Container should still be renderable");
+  } finally {
+    Container.prototype.addChild = saved;
+  }
+  // 还原后重新装一份，避免影响后续用例
+  const mod3 = await loadExt();
+  mod3.default({});
+});
+
+await check("DEGRADE: 运行时异常退回原实现（不崩溃）", async () => {
+  // 模拟「pi 把 children 改名，而原 render 仍能用」：
+  // 我的缓存逻辑抛错 → 应捕获并永久退回 origRender。
+  const src0 = readFileSync(AGENT_DIR + "/extensions/render-cache.ts", "utf8");
+  let jsBad = stripTypeScriptTypes(src0, { mode: "transform" });
+  jsBad = jsBad.replace(/^import type \{[^}]*\} from "@earendil-works\/pi-coding-agent";/m, "");
+  jsBad = jsBad.replace(/^import \{ Container \} from "@earendil-works\/pi-tui";/m, "const { Container } = globalThis.__tui;");
+  // 故意注入一个不存在的字段访问（模拟 API 变化）
+  jsBad = jsBad.replace(
+    /const kids = \(this as unknown as \{ children: unknown\[\] \}\)\.children;/,
+    "const kids = (this as any).childrenRenamed.map((x: any) => x);",
+  );
+  const OUT2 = TMP_DIR + "/RCBAD" + Math.random().toString(36).slice(2, 9) + ".mjs";
+  writeFileSync(OUT2, jsBad);
+  const bad = await import(pathToFileURL(OUT2).href);
+
+  // 换一个干净的 Container（已被上一个用例 patch 过，这里只验证不崩）
+  bad.default({});
+  const big = makeBig(40);
+  let crashed = false;
+  let lines = 0;
+  try {
+    lines = big.render(80).length;
+  } catch {
+    crashed = true;
+  }
+  assert(!crashed, "must degrade to origRender instead of throwing");
+  assert(lines > 0, "degraded render should still return lines");
+  // 第二次也不应崩
+  big.render(80);
+});
+
 const pass = results.filter((r) => r[0] === "PASS").length;
 for (const [s, n] of results) console.log(s, "-", n);
 console.log(`\n${pass}/${results.length} passed (render-cache)`);
